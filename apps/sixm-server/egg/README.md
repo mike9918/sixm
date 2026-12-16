@@ -28,9 +28,9 @@ The process binds `SERVER_IP:SERVER_PORT`. Use an IPv4 allocation address the co
 
 ## Install and the first start
 
-GitHub Releases ship the Windows program only, and there is no published image. Install compiles Linux `sixm-server` with the Rust in [docker/Dockerfile](../docker/Dockerfile) (`rust:1.98.1-bookworm`, `cargo build --locked --release -p sixm-server`). The runtime image is `ghcr.io/parkervcp/yolks:debian`, which runs that startup command. An empty Git ref builds the default branch, the same checkout [section 10](../HOSTING.md#10-on-linux-without-docker-systemd) clones. Set Git ref to a release tag, such as `p11.197`, to build that commit. Reinstall runs the build again and replaces the binary.
+GitHub Releases ship the Windows program only, and there is no published image. Install compiles Linux `sixm-server` with the Rust in [docker/Dockerfile](../docker/Dockerfile) (`rust:1.98.1-bookworm`, `cargo build --locked --release -p sixm-server`). The runtime image is `ghcr.io/parkervcp/yolks:debian`, which runs that startup command. An empty Git ref builds the latest release, so the server matches the game players have; `main` builds unreleased code. Reinstall runs the build again and replaces the binary: that is how a panel server updates (the console's `restart` update looks for a Linux download that releases don't ship).
 
-The compile takes some minutes and needs spare disk and more memory than the running server. The build tree is `.sixm-build` in the server directory and is removed when the script finishes. Delete that folder if a killed install left it.
+The compile takes some minutes and needs spare disk (about 3 GB while it runs) and more memory than the running server: give the panel's installer at least 2 GB (Wings `installer_limits`), since the 1 GB default can run out. The build tree is `.sixm-build` in the server directory and is removed when the script finishes. Delete that folder if a killed install left it.
 
 Install then runs `sixm-server init`, which writes `server.toml`, `admins.txt`, and the default resources when they are missing. The first start of the server creates `sixm-server.key` and `sixm-server.cert` beside them. A later start and a reinstall keep all of those.
 

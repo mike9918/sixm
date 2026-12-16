@@ -31,11 +31,16 @@ rm -rf "$BUILD_DIR"
 
 progress "15 Cloning sixm"
 REF="${GIT_REF:-}"
-if [ -n "$REF" ]; then
-  git clone --depth 1 --branch "$REF" https://github.com/traidy2222/sixm.git "$BUILD_DIR"
-else
-  git clone --depth 1 https://github.com/traidy2222/sixm.git "$BUILD_DIR"
+if [ -z "$REF" ]; then
+  # Empty: the latest release, so the server matches the game players have.
+  REF=$(curl -fsSL https://api.github.com/repos/traidy2222/sixm/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
+  if [ -z "$REF" ]; then
+    echo "Could not find the latest release. Set Git ref to a tag such as p11.197, or to main."
+    exit 1
+  fi
 fi
+echo "Building sixm-server from $REF"
+git clone --depth 1 --branch "$REF" https://github.com/traidy2222/sixm.git "$BUILD_DIR"
 
 cd "$BUILD_DIR"
 # The toolchain file also asks for the Windows target; this image's Rust is the same version.
@@ -50,5 +55,7 @@ cd /mnt/server
 progress "95 Writing default server files"
 # Missing server.toml, admins.txt, and resources only. A reinstall keeps them.
 ./sixm-server init
+# What was built (older releases have no --version).
+./sixm-server --version || true
 
 progress "100 Installed"

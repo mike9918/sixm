@@ -19,14 +19,14 @@
     ],
     "startup": "cd /home/container && chmod +x sixm-server && ./sixm-server init && exec ./sixm-server --config=server.toml --no-open-port --who \"{{WHO}}\" --bind \"{{SERVER_IP}}:{{SERVER_PORT}}\" --max-players {{MAX_PLAYERS}} --name \"{{SERVER_NAME}}\" --description \"{{LIST_DESCRIPTION}}\"",
     "config": {
-        "files": "{\n    \"server.toml\": {\n        \"parser\": \"file\",\n        \"create_file\": false,\n        \"find\": {\n            \"who =\": \"who = \\\"{{env.WHO}}\\\"\",\n            \"open_port =\": \"open_port = false\",\n            \"bind =\": \"bind = \\\"{{server.build.default.ip}}:{{server.build.default.port}}\\\"\",\n            \"max_players =\": \"max_players = {{env.MAX_PLAYERS}}\",\n            \"name =\": \"name = \\\"{{env.SERVER_NAME}}\\\"\",\n            \"description =\": \"description = \\\"{{env.LIST_DESCRIPTION}}\\\"\"\n        }\n    }\n}",
+        "files": "{}",
         "startup": "{\"done\": \"sixm-server on \"}",
         "logs": "{}",
         "stop": "^C"
     },
     "scripts": {
         "installation": {
-            "script": "#!/bin/bash\n# Embedded in egg-sixm-server.json and egg-sixm-server.yml. Those copies are what a panel runs.\n# Linux sixm-server, built from this repository. GitHub Releases ship the\n# Windows program only (HOSTING.md, section 10). The Docker image uses the\n# same Rust (rust:1.98.1-bookworm) and `cargo build --locked --release -p sixm-server`.\n# Reinstall runs this again and replaces the binary. server.toml, admins.txt,\n# resources/, and the key and certificate already in this directory are kept.\nset -euo pipefail\n\nprogress() {\n  if [ -n \"${INSTALL_PROGRESS_FILE:-}\" ]; then\n    printf '%s\\n' \"$1\" > \"$INSTALL_PROGRESS_FILE\"\n  fi\n}\n\ncleanup() {\n  rm -rf /mnt/server/.sixm-build\n}\ntrap cleanup EXIT\n\nprogress \"5 Preparing the build\"\nexport DEBIAN_FRONTEND=noninteractive\napt-get update\napt-get install -y --no-install-recommends git ca-certificates\n\nexport GIT_TERMINAL_PROMPT=0\nexport CARGO_TERM_COLOR=never\n\nBUILD_DIR=/mnt/server/.sixm-build\nrm -rf \"$BUILD_DIR\"\n\nprogress \"15 Cloning sixm\"\nREF=\"${GIT_REF:-}\"\nif [ -n \"$REF\" ]; then\n  git clone --depth 1 --branch \"$REF\" https://github.com/traidy2222/sixm.git \"$BUILD_DIR\"\nelse\n  git clone --depth 1 https://github.com/traidy2222/sixm.git \"$BUILD_DIR\"\nfi\n\ncd \"$BUILD_DIR\"\n# The toolchain file also asks for the Windows target; this image's Rust is the same version.\nrm -f rust-toolchain.toml\n\nprogress \"30 Compiling sixm-server\"\ncargo build --locked --release -p sixm-server\n\ninstall -m 755 target/release/sixm-server /mnt/server/sixm-server\ncd /mnt/server\n\nprogress \"95 Writing default server files\"\n# Missing server.toml, admins.txt, and resources only. A reinstall keeps them.\n./sixm-server init\n\nprogress \"100 Installed\"\n",
+            "script": "#!/bin/bash\n# Embedded in egg-sixm-server.json and egg-sixm-server.yml. Those copies are what a panel runs.\n# Linux sixm-server, built from this repository. GitHub Releases ship the\n# Windows program only (HOSTING.md, section 10). The Docker image uses the\n# same Rust (rust:1.98.1-bookworm) and `cargo build --locked --release -p sixm-server`.\n# Reinstall runs this again and replaces the binary. server.toml, admins.txt,\n# resources/, and the key and certificate already in this directory are kept.\nset -euo pipefail\n\nprogress() {\n  if [ -n \"${INSTALL_PROGRESS_FILE:-}\" ]; then\n    printf '%s\\n' \"$1\" > \"$INSTALL_PROGRESS_FILE\"\n  fi\n}\n\ncleanup() {\n  rm -rf /mnt/server/.sixm-build\n}\ntrap cleanup EXIT\n\nprogress \"5 Preparing the build\"\nexport DEBIAN_FRONTEND=noninteractive\napt-get update\napt-get install -y --no-install-recommends git ca-certificates\n\nexport GIT_TERMINAL_PROMPT=0\nexport CARGO_TERM_COLOR=never\n\nBUILD_DIR=/mnt/server/.sixm-build\nrm -rf \"$BUILD_DIR\"\n\nprogress \"15 Cloning sixm\"\nREF=\"${GIT_REF:-}\"\nif [ -z \"$REF\" ]; then\n  # Empty: the latest release, so the server matches the game players have.\n  REF=$(curl -fsSL https://api.github.com/repos/traidy2222/sixm/releases/latest | sed -n 's/.*\"tag_name\": *\"\\([^\"]*\\)\".*/\\1/p' | head -n 1)\n  if [ -z \"$REF\" ]; then\n    echo \"Could not find the latest release. Set Git ref to a tag such as p11.197, or to main.\"\n    exit 1\n  fi\nfi\necho \"Building sixm-server from $REF\"\ngit clone --depth 1 --branch \"$REF\" https://github.com/traidy2222/sixm.git \"$BUILD_DIR\"\n\ncd \"$BUILD_DIR\"\n# The toolchain file also asks for the Windows target; this image's Rust is the same version.\nrm -f rust-toolchain.toml\n\nprogress \"30 Compiling sixm-server\"\ncargo build --locked --release -p sixm-server\n\ninstall -m 755 target/release/sixm-server /mnt/server/sixm-server\ncd /mnt/server\n\nprogress \"95 Writing default server files\"\n# Missing server.toml, admins.txt, and resources only. A reinstall keeps them.\n./sixm-server init\n# What was built (older releases have no --version).\n./sixm-server --version || true\n\nprogress \"100 Installed\"\n",
             "container": "rust:1.98.1-bookworm",
             "entrypoint": "bash"
         }
@@ -34,12 +34,12 @@
     "variables": [
         {
             "name": "Server name",
-            "description": "Name on the server list and under F8. A startup flag, so it wins over server.toml. No double quote on a Pterodactyl install: that panel writes the line as text.",
+            "description": "Name on the server list and under F8. A startup flag, so it wins over server.toml. No double quote, backslash, dollar sign or backtick.",
             "env_variable": "SERVER_NAME",
             "default_value": "my sixm server",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|string|max:48",
+            "rules": "required|string|max:48|regex:/^[^\"\\\\$`]*$/",
             "field_type": "text"
         },
         {
@@ -64,12 +64,12 @@
         },
         {
             "name": "List description",
-            "description": "Optional text under the name on the server list. A startup flag, so it wins over server.toml.",
+            "description": "Optional text under the name on the server list. A startup flag, so it wins over server.toml. No double quote, backslash, dollar sign or backtick.",
             "env_variable": "LIST_DESCRIPTION",
             "default_value": "",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "nullable|string|max:200",
+            "rules": "nullable|string|max:200|regex:/^[^\"\\\\$`]*$/",
             "field_type": "text"
         },
         {
@@ -84,7 +84,7 @@
         },
         {
             "name": "Git ref",
-            "description": "Branch or tag to compile. Empty builds the default branch (main), the same checkout HOSTING.md section 10 uses. Set a release tag such as p11.197 to build that commit. Applied on install and reinstall.",
+            "description": "Branch or tag to compile. Empty builds the latest release, which matches the game players have. main builds unreleased code. Applied on install and reinstall: update the server with Reinstall.",
             "env_variable": "GIT_REF",
             "default_value": "",
             "user_viewable": true,

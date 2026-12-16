@@ -21,35 +21,6 @@ config:
   stop:
     type: signal
     value: SIGINT
-  files:
-    server.toml:
-      parser: toml
-      create_new: false
-      replace:
-        - match: "who"
-          insert_new: true
-          update_existing: true
-          replace_with: "{{env.WHO}}"
-        - match: "open_port"
-          insert_new: true
-          update_existing: true
-          replace_with: false
-        - match: "bind"
-          insert_new: true
-          update_existing: true
-          replace_with: "{{server.build.default.ip}}:{{server.build.default.port}}"
-        - match: "max_players"
-          insert_new: true
-          update_existing: true
-          replace_with: "{{env.MAX_PLAYERS}}"
-        - match: "list.name"
-          insert_new: true
-          update_existing: true
-          replace_with: "{{env.SERVER_NAME}}"
-        - match: "list.description"
-          insert_new: true
-          update_existing: true
-          replace_with: "{{env.LIST_DESCRIPTION}}"
 scripts:
   installation:
     container: rust:1.98.1-bookworm
@@ -88,11 +59,16 @@ scripts:
 
       progress "15 Cloning sixm"
       REF="${GIT_REF:-}"
-      if [ -n "$REF" ]; then
-        git clone --depth 1 --branch "$REF" https://github.com/traidy2222/sixm.git "$BUILD_DIR"
-      else
-        git clone --depth 1 https://github.com/traidy2222/sixm.git "$BUILD_DIR"
+      if [ -z "$REF" ]; then
+        # Empty: the latest release, so the server matches the game players have.
+        REF=$(curl -fsSL https://api.github.com/repos/traidy2222/sixm/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
+        if [ -z "$REF" ]; then
+          echo "Could not find the latest release. Set Git ref to a tag such as p11.197, or to main."
+          exit 1
+        fi
       fi
+      echo "Building sixm-server from $REF"
+      git clone --depth 1 --branch "$REF" https://github.com/traidy2222/sixm.git "$BUILD_DIR"
 
       cd "$BUILD_DIR"
       # The toolchain file also asks for the Windows target; this image's Rust is the same version.
@@ -107,11 +83,13 @@ scripts:
       progress "95 Writing default server files"
       # Missing server.toml, admins.txt, and resources only. A reinstall keeps them.
       ./sixm-server init
+      # What was built (older releases have no --version).
+      ./sixm-server --version || true
 
       progress "100 Installed"
 variables:
   - name: "Server name"
-    description: "Name on the server list and under F8. A startup flag, so it wins over server.toml. No double quote on a Pterodactyl install: that panel writes the line as text."
+    description: "Name on the server list and under F8. A startup flag, so it wins over server.toml. No double quote, backslash, dollar sign or backtick."
     env_variable: SERVER_NAME
     default_value: "my sixm server"
     user_viewable: true
@@ -122,6 +100,7 @@ variables:
       - "required"
       - "string"
       - "max:48"
+      - 'regex:/^[^"\\$`]*$/'
   - name: "Who can join"
     description: "home: this machine and its LAN only. friends: private, not on the public list (invite in the console). everyone: public list. A panel host wants friends or everyone."
     env_variable: WHO
@@ -158,6 +137,7 @@ variables:
       - "nullable"
       - "string"
       - "max:200"
+      - 'regex:/^[^"\\$`]*$/'
   - name: "Open port (UPnP)"
     description: "Fixed false. A panel or VPS has no router to ask; the allocation lets UDP in (HOSTING.md, section 9). The egg always passes --no-open-port."
     env_variable: OPEN_PORT
@@ -170,7 +150,7 @@ variables:
       - "required"
       - "in:false"
   - name: "Git ref"
-    description: "Branch or tag to compile. Empty builds the default branch (main), the same checkout HOSTING.md section 10 uses. Set a release tag such as p11.197 to build that commit. Applied on install and reinstall."
+    description: "Branch or tag to compile. Empty builds the latest release, which matches the game players have. main builds unreleased code. Applied on install and reinstall: update the server with Reinstall."
     env_variable: GIT_REF
     default_value: ""
     user_viewable: true
