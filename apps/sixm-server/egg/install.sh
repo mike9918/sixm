@@ -21,7 +21,7 @@ trap cleanup EXIT
 progress "5 Preparing the build"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y --no-install-recommends git ca-certificates
+apt-get install -y --no-install-recommends git ca-certificates curl
 
 export GIT_TERMINAL_PROMPT=0
 export CARGO_TERM_COLOR=never
@@ -33,7 +33,7 @@ progress "15 Cloning sixm"
 REF="${GIT_REF:-}"
 if [ -z "$REF" ]; then
   # Empty: the latest release, so the server matches the game players have.
-  REF=$(curl -fsSL https://api.github.com/repos/traidy2222/sixm/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
+  REF=$(curl -fsSL https://api.github.com/repos/traidy2222/sixm/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1) || REF=""
   if [ -z "$REF" ]; then
     echo "Could not find the latest release. Set Git ref to a tag such as p11.197, or to main."
     exit 1
