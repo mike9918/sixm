@@ -17,7 +17,7 @@
         "sixm-server.cert",
         "sixm-server.story.key"
     ],
-    "startup": "cd /home/container && chmod +x sixm-server && ./sixm-server init && exec ./sixm-server --config=server.toml --no-open-port --who \"{{WHO}}\" --bind \"{{SERVER_IP}}:{{SERVER_PORT}}\" --max-players {{MAX_PLAYERS}} --name \"{{SERVER_NAME}}\" --description \"{{LIST_DESCRIPTION}}\"",
+    "startup": "cd /home/container && chmod +x sixm-server && ./sixm-server init && exec ./sixm-server --config=server.toml --no-open-port --who \"{{WHO}}\" --bind \"0.0.0.0:{{SERVER_PORT}}\" --max-players {{MAX_PLAYERS}} --name \"{{SERVER_NAME}}\" --description \"{{LIST_DESCRIPTION}}\"",
     "config": {
         "files": "{}",
         "startup": "{\"done\": \"sixm-server on \"}",

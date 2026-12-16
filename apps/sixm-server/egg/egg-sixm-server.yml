@@ -13,7 +13,7 @@ file_denylist:
 force_outgoing_ip: false
 separate_port: true
 startup_commands:
-  Default: "cd /home/container && chmod +x sixm-server && ./sixm-server init && exec ./sixm-server --config=server.toml --no-open-port --who \"{{WHO}}\" --bind \"{{SERVER_IP}}:{{SERVER_PORT}}\" --max-players {{MAX_PLAYERS}} --name \"{{SERVER_NAME}}\" --description \"{{LIST_DESCRIPTION}}\""
+  Default: "cd /home/container && chmod +x sixm-server && ./sixm-server init && exec ./sixm-server --config=server.toml --no-open-port --who \"{{WHO}}\" --bind \"0.0.0.0:{{SERVER_PORT}}\" --max-players {{MAX_PLAYERS}} --name \"{{SERVER_NAME}}\" --description \"{{LIST_DESCRIPTION}}\""
 config:
   startup:
     done: ["sixm-server on "]
